@@ -47,6 +47,9 @@ interface Strings {
     fun ringsIn(relative: String): String
     val expired: String
     val disabled: String
+    val enable: String
+    val disable: String
+    val alarmDeleted: String
     val challengeNone: String
     fun challengeMath(level: String): String
     val challengeBarcode: String
@@ -137,6 +140,7 @@ interface Strings {
     val answerLabel: String
     val wrongAnswer: String
     val check: String
+    val newProblem: String
     val scanCorrectBarcode: String
     val wrongBarcode: String
     val holdBarcode: String
@@ -218,6 +222,9 @@ object StringsDe : Strings {
     override fun ringsIn(relative: String) = "Klingelt $relative"
     override val expired = "Abgelaufen"
     override val disabled = "Deaktiviert"
+    override val enable = "Aktivieren"
+    override val disable = "Deaktivieren"
+    override val alarmDeleted = "Wecker gelöscht"
     override val challengeNone = "Keine Aufgabe"
     override fun challengeMath(level: String) = "Rechenaufgabe ($level)"
     override val challengeBarcode = "Barcode"
@@ -308,6 +315,7 @@ object StringsDe : Strings {
     override val answerLabel = "Antwort"
     override val wrongAnswer = "Falsch – versuch es nochmal"
     override val check = "Prüfen"
+    override val newProblem = "Andere Aufgabe"
     override val scanCorrectBarcode = "Scanne den richtigen Barcode"
     override val wrongBarcode = "Falscher Barcode – versuch es nochmal"
     override val holdBarcode = "Halte den Barcode vor die Kamera"
@@ -398,6 +406,9 @@ object StringsEn : Strings {
     override fun ringsIn(relative: String) = "Rings $relative"
     override val expired = "Expired"
     override val disabled = "Disabled"
+    override val enable = "Enable"
+    override val disable = "Disable"
+    override val alarmDeleted = "Alarm deleted"
     override val challengeNone = "No challenge"
     override fun challengeMath(level: String) = "Math ($level)"
     override val challengeBarcode = "Barcode"
@@ -488,6 +499,7 @@ object StringsEn : Strings {
     override val answerLabel = "Answer"
     override val wrongAnswer = "Wrong — try again"
     override val check = "Check"
+    override val newProblem = "Another problem"
     override val scanCorrectBarcode = "Scan the correct barcode"
     override val wrongBarcode = "Wrong barcode — try again"
     override val holdBarcode = "Hold the barcode in front of the camera"

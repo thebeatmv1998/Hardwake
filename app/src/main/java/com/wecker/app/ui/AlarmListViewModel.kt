@@ -42,4 +42,11 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelWakeCheck(alarm: Alarm) {
         viewModelScope.launch { repository.cancelWakeCheck(alarm.id) }
     }
+
+    /** Stellt einen per Wisch gelöschten Wecker wieder her. */
+    fun restore(alarm: Alarm) {
+        viewModelScope.launch {
+            repository.save(alarm.copy(id = 0, wakeCheckUntil = null))
+        }
+    }
 }

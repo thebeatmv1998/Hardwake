@@ -8,15 +8,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -140,6 +145,13 @@ fun MathChallengeScreen(count: Int, difficulty: Int, onSuccess: () -> Unit) {
         }
     }
 
+    /** Fordert eine andere Aufgabe an, ohne den Fortschritt zu verändern. */
+    fun reroll() {
+        problem = generateProblem(difficulty, solved)
+        input = ""
+        error = false
+    }
+
     // Scrollbar + imePadding: „Prüfen" bleibt auch mit offener Tastatur erreichbar.
     Column(
         modifier = Modifier
@@ -188,6 +200,12 @@ fun MathChallengeScreen(count: Int, difficulty: Int, onSuccess: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Button(onClick = { submit() }) {
             Text(s.check)
+        }
+        Spacer(Modifier.height(4.dp))
+        TextButton(onClick = { reroll() }) {
+            Icon(Icons.Default.Refresh, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(s.newProblem)
         }
     }
 }

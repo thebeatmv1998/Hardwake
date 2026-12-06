@@ -48,18 +48,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +78,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,6 +104,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun AlarmListScreen(
@@ -103,6 +115,8 @@ fun AlarmListScreen(
     val s = LocalStrings.current
     val alarms by viewModel.alarms.collectAsState()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<Alarm?>(null) }
 
     // Hinweise bei jedem Resume neu bewerten, damit sie direkt nach dem
@@ -144,6 +158,7 @@ fun AlarmListScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = { ScaleInFab(onClick = { onEditAlarm(0L) }) }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -212,6 +227,19 @@ fun AlarmListScreen(
                             onClick = { onEditAlarm(alarm.id) },
                             onToggle = { viewModel.setEnabled(alarm, it) },
                             onDelete = { pendingDelete = alarm },
+                            onSwipeDelete = {
+                                viewModel.delete(alarm)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = s.alarmDeleted,
+                                        actionLabel = s.undoSkip,
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.restore(alarm)
+                                    }
+                                }
+                            },
                             onSkipNext = { viewModel.skipNext(alarm) },
                             onClearSkip = { viewModel.clearSkip(alarm) },
                             onCancelWakeCheck = { viewModel.cancelWakeCheck(alarm) }
@@ -418,6 +446,7 @@ private fun exactAlarmsBlocked(context: Context): Boolean {
     return !am.canScheduleExactAlarms()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AlarmRow(
     alarm: Alarm,
@@ -425,6 +454,7 @@ private fun AlarmRow(
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit,
+    onSwipeDelete: () -> Unit,
     onSkipNext: () -> Unit,
     onClearSkip: () -> Unit,
     onCancelWakeCheck: () -> Unit
@@ -442,9 +472,69 @@ private fun AlarmRow(
     val canSkip = alarm.enabled && alarm.dateEpochDay == null && alarm.daysMask != 0
     val wakeCheckUntil = alarm.wakeCheckUntil
     val wakeCheckActive = wakeCheckUntil != null && wakeCheckUntil > System.currentTimeMillis()
+
+    val currentSwipeDelete by rememberUpdatedState(onSwipeDelete)
+    val currentToggle by rememberUpdatedState { onToggle(!alarm.enabled) }
+    val deleteHandled = remember { booleanArrayOf(false) }
+    val lastToggleAt = remember { longArrayOf(0L) }
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    // Nach rechts: löschen, mit Undo in der Snackbar.
+                    if (!deleteHandled[0]) {
+                        deleteHandled[0] = true
+                        currentSwipeDelete()
+                    }
+                    true
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    // Nach links: Wecker an/aus. Kurz gegen Doppel-Auslösung sperren.
+                    val now = System.currentTimeMillis()
+                    if (now - lastToggleAt[0] > 600L) {
+                        lastToggleAt[0] = now
+                        currentToggle()
+                    }
+                    false
+                }
+                else -> false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier.fillMaxWidth(),
+        backgroundContent = {
+            val deleting = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            val bg = if (deleting) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            val fg = if (deleting) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(bg)
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = if (deleting) Arrangement.Start else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    if (deleting) Icons.Default.Delete else Icons.Default.PowerSettingsNew,
+                    contentDescription = null,
+                    tint = fg
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    if (deleting) s.delete else if (alarm.enabled) s.disable else s.enable,
+                    color = fg,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    ) {
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -541,5 +631,6 @@ private fun AlarmRow(
                 Icon(Icons.Default.Delete, contentDescription = s.delete)
             }
         }
+    }
     }
 }
