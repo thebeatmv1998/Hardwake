@@ -60,6 +60,12 @@ interface Strings {
     fun skippedOn(date: String): String
     fun wakeCheckActiveUntil(time: String): String
     val wakeCheckOff: String
+    val holidayMode: String
+    val holidayHint: String
+    val holidayStart: String
+    val holidayUpdate: String
+    val holidayEnd: String
+    fun holidayActiveUntil(date: String): String
     val difficultyLevels: List<String>
     val settingsDescription: String
 
@@ -235,6 +241,12 @@ object StringsDe : Strings {
     override fun skippedOn(date: String) = "Übersprungen: $date"
     override fun wakeCheckActiveUntil(time: String) = "Aufwachkontrolle bis $time"
     override val wakeCheckOff = "Ausschalten"
+    override val holidayMode = "Urlaubsmodus"
+    override val holidayHint = "Der Wecker pausiert bis einschließlich zum gewählten Tag."
+    override val holidayStart = "Pausieren"
+    override val holidayUpdate = "Übernehmen"
+    override val holidayEnd = "Urlaub beenden"
+    override fun holidayActiveUntil(date: String) = "Urlaub bis $date"
     override val difficultyLevels = listOf("Leicht", "Mittel", "Schwer", "Sehr schwer")
     override val settingsDescription = "Einstellungen"
 
@@ -419,6 +431,12 @@ object StringsEn : Strings {
     override fun skippedOn(date: String) = "Skipped: $date"
     override fun wakeCheckActiveUntil(time: String) = "Wake check until $time"
     override val wakeCheckOff = "Turn off"
+    override val holidayMode = "Holiday mode"
+    override val holidayHint = "The alarm stays paused through the selected day."
+    override val holidayStart = "Pause"
+    override val holidayUpdate = "Apply"
+    override val holidayEnd = "End holiday"
+    override fun holidayActiveUntil(date: String) = "Holiday until $date"
     override val difficultyLevels = listOf("Easy", "Medium", "Hard", "Very hard")
     override val settingsDescription = "Settings"
 

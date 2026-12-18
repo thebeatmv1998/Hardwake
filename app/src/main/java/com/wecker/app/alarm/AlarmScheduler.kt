@@ -23,9 +23,19 @@ object AlarmScheduler {
      * Nächster Zeitpunkt (Millis), an dem der Wecker klingeln soll – oder null,
      * wenn kein künftiger Termin mehr existiert (z. B. Datum in der Vergangenheit).
      * Ein gesetztes [Alarm.skipEpochDay] lässt genau dieses Vorkommen ausfallen.
+     * Ein gesetztes [Alarm.holidayUntilEpochDay] pausiert den Wecker bis
+     * einschließlich dieses Tages; danach klingelt er automatisch wieder.
      */
     fun nextTriggerMillis(alarm: Alarm, from: LocalDateTime = LocalDateTime.now()): Long? {
-        val first = nextTriggerAfter(alarm, from) ?: return null
+        // Urlaubsmodus: erster möglicher Termin ist der Tag nach dem Urlaub.
+        val holidayUntil = alarm.holidayUntilEpochDay
+        val effectiveFrom = if (holidayUntil != null) {
+            val resumeAt = LocalDate.ofEpochDay(holidayUntil + 1).atStartOfDay()
+            if (resumeAt.isAfter(from)) resumeAt else from
+        } else {
+            from
+        }
+        val first = nextTriggerAfter(alarm, effectiveFrom) ?: return null
         val skipDay = alarm.skipEpochDay ?: return first
         val firstDate = Instant.ofEpochMilli(first).atZone(ZoneId.systemDefault()).toLocalDate()
         if (firstDate.toEpochDay() != skipDay) return first

@@ -49,4 +49,9 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
             repository.save(alarm.copy(id = 0, wakeCheckUntil = null))
         }
     }
+
+    /** Urlaubsmodus setzen oder beenden. */
+    fun setHoliday(alarm: Alarm, untilEpochDay: Long?) {
+        viewModelScope.launch { repository.setHoliday(alarm.id, untilEpochDay) }
+    }
 }

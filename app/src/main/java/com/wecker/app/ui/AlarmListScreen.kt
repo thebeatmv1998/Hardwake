@@ -47,18 +47,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -68,6 +73,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -103,6 +109,7 @@ import com.wecker.app.ui.theme.LocalAppPalette
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -118,6 +125,7 @@ fun AlarmListScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<Alarm?>(null) }
+    var holidayTarget by remember { mutableStateOf<Alarm?>(null) }
 
     // Hinweise bei jedem Resume neu bewerten, damit sie direkt nach dem
     // Erteilen einer Berechtigung verschwinden.
@@ -151,6 +159,21 @@ fun AlarmListScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text(s.cancel) }
+            }
+        )
+    }
+
+    holidayTarget?.let { target ->
+        HolidayDialog(
+            alarm = target,
+            onDismiss = { holidayTarget = null },
+            onConfirm = { day ->
+                viewModel.setHoliday(target, day)
+                holidayTarget = null
+            },
+            onEnd = {
+                viewModel.setHoliday(target, null)
+                holidayTarget = null
             }
         )
     }
@@ -242,7 +265,8 @@ fun AlarmListScreen(
                             },
                             onSkipNext = { viewModel.skipNext(alarm) },
                             onClearSkip = { viewModel.clearSkip(alarm) },
-                            onCancelWakeCheck = { viewModel.cancelWakeCheck(alarm) }
+                            onCancelWakeCheck = { viewModel.cancelWakeCheck(alarm) },
+                            onHoliday = { holidayTarget = alarm }
                         )
                     }
                 }
@@ -457,16 +481,20 @@ private fun AlarmRow(
     onSwipeDelete: () -> Unit,
     onSkipNext: () -> Unit,
     onClearSkip: () -> Unit,
-    onCancelWakeCheck: () -> Unit
+    onCancelWakeCheck: () -> Unit,
+    onHoliday: () -> Unit
 ) {
     val s = LocalStrings.current
     val next = remember(
         alarm.id, alarm.enabled, alarm.hour, alarm.minute,
-        alarm.daysMask, alarm.dateEpochDay, alarm.skipEpochDay, alarm.wakeCheckUntil
+        alarm.daysMask, alarm.dateEpochDay, alarm.skipEpochDay, alarm.wakeCheckUntil,
+        alarm.holidayUntilEpochDay
     ) {
         AlarmScheduler.nextTriggerMillis(alarm)
     }
-    val expired = alarm.dateEpochDay != null && next == null
+    val holidayDay = alarm.holidayUntilEpochDay
+    val holidayActive = holidayDay != null && holidayDay >= LocalDate.now().toEpochDay()
+    val expired = alarm.dateEpochDay != null && next == null && !holidayActive
     val skipDay = alarm.skipEpochDay
     val skipActive = skipDay != null && skipDay >= LocalDate.now().toEpochDay()
     val canSkip = alarm.enabled && alarm.dateEpochDay == null && alarm.daysMask != 0
@@ -625,12 +653,83 @@ private fun AlarmRow(
                         }
                     }
                 }
+                if (holidayActive && holidayDay != null) {
+                    Text(
+                        s.holidayActiveUntil(dateLabel(holidayDay, s)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
             }
             Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+            IconButton(onClick = onHoliday) {
+                Icon(
+                    Icons.Default.BeachAccess,
+                    contentDescription = s.holidayMode,
+                    tint = if (holidayActive) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                )
+            }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Default.Delete, contentDescription = s.delete)
             }
         }
     }
+    }
+}
+
+/** Dialog für den Urlaubsmodus: pausiert bis einschließlich zum gewählten Tag. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HolidayDialog(
+    alarm: Alarm,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit,
+    onEnd: () -> Unit
+) {
+    val s = LocalStrings.current
+    val today = LocalDate.now().toEpochDay()
+    val active = alarm.holidayUntilEpochDay != null && alarm.holidayUntilEpochDay >= today
+    val initialEpochDay = alarm.holidayUntilEpochDay?.takeIf { it >= today } ?: (today + 1)
+    val todayUtcMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val pickerState = rememberDatePickerState(
+        initialSelectedDateMillis = LocalDate.ofEpochDay(initialEpochDay)
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= todayUtcMillis
+        }
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val millis = pickerState.selectedDateMillis ?: return@TextButton
+                onConfirm(
+                    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                )
+            }) { Text(if (active) s.holidayUpdate else s.holidayStart) }
+        },
+        dismissButton = {
+            Row {
+                if (active) {
+                    TextButton(onClick = onEnd) { Text(s.holidayEnd) }
+                }
+                TextButton(onClick = onDismiss) { Text(s.cancel) }
+            }
+        }
+    ) {
+        DatePicker(
+            state = pickerState,
+            title = {
+                Column(Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp)) {
+                    Text(s.holidayMode, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        s.holidayHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            },
+            headline = null
+        )
     }
 }

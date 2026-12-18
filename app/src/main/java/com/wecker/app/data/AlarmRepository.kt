@@ -78,6 +78,18 @@ class AlarmRepository(private val context: Context) {
         return updated
     }
 
+    /**
+     * Urlaubsmodus: pausiert den Wecker bis einschließlich [untilEpochDay].
+     * null beendet den Urlaub und plant den nächsten regulären Termin.
+     */
+    suspend fun setHoliday(alarmId: Long, untilEpochDay: Long?) {
+        val alarm = dao.getById(alarmId) ?: return
+        val updated = alarm.copy(holidayUntilEpochDay = untilEpochDay)
+        dao.update(updated)
+        AlarmScheduler.cancel(context, alarmId)
+        if (updated.enabled) AlarmScheduler.schedule(context, updated)
+    }
+
     /** Merkt sich den Zeitpunkt der geplanten Aufwachkontrolle (null = keine aktiv). */
     suspend fun setWakeCheckUntil(alarmId: Long, triggerAt: Long?) {
         val alarm = dao.getById(alarmId) ?: return

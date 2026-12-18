@@ -43,5 +43,10 @@ data class Alarm(
      * ist. Wird für die dauerhafte Benachrichtigung und die In-App-Abschaltung
      * gebraucht.
      */
-    val wakeCheckUntil: Long? = null
+    val wakeCheckUntil: Long? = null,
+    /**
+     * Urlaubsmodus: Epoch-Day, bis einschließlich dem der Wecker pausiert.
+     * Null = kein Urlaub. Danach klingelt er automatisch wieder.
+     */
+    val holidayUntilEpochDay: Long? = null
 )

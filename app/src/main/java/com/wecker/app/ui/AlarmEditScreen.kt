@@ -128,6 +128,7 @@ fun AlarmEditScreen(
     var ringtoneUri by remember { mutableStateOf<String?>(null) }
     var skipEpochDay by remember { mutableStateOf<Long?>(null) }
     var wakeCheckUntil by remember { mutableStateOf<Long?>(null) }
+    var holidayUntilEpochDay by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(alarmId) {
         viewModel.load(alarmId)?.let { alarm ->
@@ -150,6 +151,7 @@ fun AlarmEditScreen(
             ringtoneUri = alarm.ringtoneUri
             skipEpochDay = alarm.skipEpochDay
             wakeCheckUntil = alarm.wakeCheckUntil
+            holidayUntilEpochDay = alarm.holidayUntilEpochDay
         }
         // Race-Fix: Falls ein Barcode schon eingescannt wurde (z. B. weil die Activity
         // während des Scans neu erstellt wurde), hat er Vorrang vor den DB-Werten.
@@ -248,7 +250,8 @@ fun AlarmEditScreen(
                                 wakeCheckMinutes = wakeCheckMinutes,
                                 ringtoneUri = ringtoneUri,
                                 skipEpochDay = if (repeatMode == RepeatMode.WEEKLY) skipEpochDay else null,
-                                wakeCheckUntil = wakeCheckUntil
+                                wakeCheckUntil = wakeCheckUntil,
+                                holidayUntilEpochDay = holidayUntilEpochDay
                             )
                             scope.launch {
                                 viewModel.save(alarm)

@@ -130,4 +130,66 @@ class AlarmSchedulerTest {
         )
         assertNull(AlarmScheduler.nextTriggerMillis(alarm, now))
     }
+
+    @Test
+    fun `urlaub pausiert bis einschliesslich zum urlaubstag`() {
+        // Montag 10:00, täglich 23:00, Urlaub bis einschließlich Montag → Dienstag 23:00.
+        val alarm = Alarm(
+            id = 1, hour = 23, minute = 0, daysMask = 0b1111111,
+            holidayUntilEpochDay = now.toLocalDate().toEpochDay()
+        )
+        assertEquals(
+            millisOf(now.plusDays(1).withHour(23)),
+            AlarmScheduler.nextTriggerMillis(alarm, now)
+        )
+    }
+
+    @Test
+    fun `urlaub ueberspringt mehrere tage`() {
+        // Montag 10:00, täglich 08:00, Urlaub bis Mittwoch → Donnerstag 08:00.
+        val alarm = Alarm(
+            id = 1, hour = 8, minute = 0, daysMask = 0b1111111,
+            holidayUntilEpochDay = now.toLocalDate().plusDays(2).toEpochDay()
+        )
+        assertEquals(
+            millisOf(now.toLocalDate().plusDays(3).atTime(8, 0)),
+            AlarmScheduler.nextTriggerMillis(alarm, now)
+        )
+    }
+
+    @Test
+    fun `urlaub bei woechentlichem wecker springt auf naechste woche`() {
+        val alarm = Alarm(
+            id = 1, hour = 23, minute = 0, daysMask = 0b0000001,
+            holidayUntilEpochDay = now.toLocalDate().toEpochDay()
+        )
+        assertEquals(
+            millisOf(now.plusWeeks(1).withHour(23)),
+            AlarmScheduler.nextTriggerMillis(alarm, now)
+        )
+    }
+
+    @Test
+    fun `vergangener urlaub aendert nichts`() {
+        val alarm = Alarm(
+            id = 1, hour = 23, minute = 0, daysMask = 0b1111111,
+            holidayUntilEpochDay = now.toLocalDate().minusDays(1).toEpochDay()
+        )
+        assertEquals(
+            millisOf(now.withHour(23)),
+            AlarmScheduler.nextTriggerMillis(alarm, now)
+        )
+    }
+
+    @Test
+    fun `urlaub bei einmaligem wecker verschiebt auf den tag danach`() {
+        val alarm = Alarm(
+            id = 1, hour = 23, minute = 0,
+            holidayUntilEpochDay = now.toLocalDate().toEpochDay()
+        )
+        assertEquals(
+            millisOf(now.plusDays(1).withHour(23)),
+            AlarmScheduler.nextTriggerMillis(alarm, now)
+        )
+    }
 }
