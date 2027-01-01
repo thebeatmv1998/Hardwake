@@ -84,6 +84,7 @@ import com.wecker.app.i18n.LocalStrings
 import com.wecker.app.i18n.Strings
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -129,6 +130,7 @@ fun AlarmEditScreen(
     var skipEpochDay by remember { mutableStateOf<Long?>(null) }
     var wakeCheckUntil by remember { mutableStateOf<Long?>(null) }
     var holidayUntilEpochDay by remember { mutableStateOf<Long?>(null) }
+    var quickHours by remember { mutableIntStateOf(2) }
 
     LaunchedEffect(alarmId) {
         viewModel.load(alarmId)?.let { alarm ->
@@ -293,6 +295,37 @@ fun AlarmEditScreen(
                         fontWeight = FontWeight.Medium,
                         color = if (dateInPast) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                // Schnell: in X Stunden
+                SectionCard(title = s.quickSetTitle, contentAlignment = Alignment.Start) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            s.inHours(quickHours),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(onClick = {
+                            val target = LocalDateTime.now().plusHours(quickHours.toLong())
+                            timeState.hour = target.hour
+                            timeState.minute = target.minute
+                            repeatMode = RepeatMode.ONCE
+                            dateEpochDay = null
+                        }) {
+                            Text(s.setTime)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Slider(
+                        value = quickHours.toFloat(),
+                        onValueChange = { quickHours = it.roundToInt() },
+                        valueRange = 1f..24f,
+                        steps = 22
                     )
                 }
 

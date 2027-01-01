@@ -134,6 +134,9 @@ interface Strings {
     val dateInPast: String
     fun ringsAt(day: String, time: String, relative: String): String
     val soon: String
+    val quickSetTitle: String
+    fun inHours(hours: Int): String
+    val setTime: String
 
     // Klingelbildschirm
     val alarmWord: String
@@ -317,6 +320,10 @@ object StringsDe : Strings {
     override fun ringsAt(day: String, time: String, relative: String) =
         "Klingelt $day um $time · $relative"
     override val soon = "bald"
+    override val quickSetTitle = "Schnell einstellen"
+    override fun inHours(hours: Int) =
+        if (hours == 1) "In 1 Stunde" else "In $hours Stunden"
+    override val setTime = "Setzen"
 
     override val alarmWord = "Wecker"
     override val dismissAlarm = "Wecker beenden"
@@ -507,6 +514,10 @@ object StringsEn : Strings {
     override fun ringsAt(day: String, time: String, relative: String) =
         "Rings $day at $time · $relative"
     override val soon = "soon"
+    override val quickSetTitle = "Quick set"
+    override fun inHours(hours: Int) =
+        if (hours == 1) "In 1 hour" else "In $hours hours"
+    override val setTime = "Set"
 
     override val alarmWord = "Alarm"
     override val dismissAlarm = "Stop alarm"
